@@ -10,7 +10,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B out/host
+      - run: cmake -S . -B out/host -DYILOADER_MONITOR=ON -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build out/host --config Debug
       - run: ctest --test-dir out/host -C Debug --output-on-failure
   arm:
