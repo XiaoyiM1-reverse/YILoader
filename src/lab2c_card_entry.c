@@ -4,6 +4,7 @@
 
 /* Supplied by the 3.2-f2 board implementation, not by the model or gate. */
 extern const struct lc_backend lc_f2_backend;
+extern int lc_f2_return_to_oem(uint32_t stage);
 extern void lc_f2_finish(uint32_t result, const struct lc_report *)
     __attribute__((noreturn));
 
@@ -109,9 +110,9 @@ static void card_task(void)
         1000000u, 1000000u, 1000000u, lc_bound_reference, slot->tail
     };
     uint32_t result = lc_run_card(&slot->report, &lc_f2_backend, &plan);
-    if (result && slot->report.stage==LC_FENCE) {
-        /* This backend only samples registers before returning a fence
-           failure, and restores interrupts after a failed recheck. */
+    if (result && lc_f2_return_to_oem(slot->report.stage)) {
+        /* The backend proved the failure did not change Host state and
+           restored the original CPU interrupt mask before OEM services. */
 #ifdef LC_DIAG
         (void)OEM_POST(worker_save_failure,&marker,sizeof marker);
 #endif

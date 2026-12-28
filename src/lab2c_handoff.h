@@ -16,6 +16,7 @@ struct lc_handoff {
     const struct lc_platform *platform;
     uint32_t completed;
     uint32_t source_hz;
+    uint32_t hardware_touched; /* Latched before the first SYS/Host write. */
 };
 
 uint32_t lc_handoff_step(void *, uint32_t, struct lc_observation *);

@@ -63,7 +63,7 @@ def run(body, syms, case):
     if handoff:
         ctx, platform = CALLBACKS+32, CALLBACKS+48
         emu.load(CALLBACKS, struct.pack('<3I', ctx, syms['lc_handoff_step'], syms['lc_handoff_prepare']))
-        emu.load(ctx, struct.pack('<3I', platform, 0, 0))
+        emu.load(ctx, struct.pack('<4I', platform, 0, 0, 0))
         emu.load(platform, struct.pack('<4I', *(HOOKS+i*4 for i in range(4))))
     stages, commands, targets = [], [], []
     written = {}
@@ -142,7 +142,8 @@ def run(body, syms, case):
             if case=='rw_auto_readback' and i==0 and state['arg'] in written: v^=1
             return v
         return {0x24:0x30000|(0x100000 if handoff else 0)|(0x80000 if rw and case!='rw_locked' else 0)|
-                         (0x800 if state['status']&32 else 0)|(0x400 if state['status']&16 else 0),
+                          (0x800 if state['status']&32 and case!='read_buffer_disabled' else 0)|
+                          (0x400 if state['status']&16 else 0),
                 0x10:state['response'],0x30:state['status'],0x28:0,
                 0x14:(6 if case=='rw_capacity' else 7)<<8,
                 0x1c:0 if case=='rw_csd_version' else 1<<22,
@@ -321,17 +322,24 @@ def run(body, syms, case):
     elif case=='trace_full':
         assert w[3:5]==(6,0x102) and w[8]==0 and w[7]==126 and commands[-1]==13
         assert commands.count(41)==17 and 17 not in commands and not state['fifo']
+    elif case=='read_buffer_disabled':
+        # SDH_STATUS reports ready, but PRESENT never enables the data port.
+        assert commands==[0,8,55,41,2,3,7,13,17]
+        assert w[3:5]==(7,2) and not w[14] and not state['fifo']
+        assert not targets and not written
     else:
         assert commands==[0,8,55,41,2,3,7,13,17]
         assert w[3:5]==(7,{'normal':0,'late_crc':3,'late_timeout':2}[case])
         assert w[14]==state['fifo']==512 and report[-512:]==SECTOR
+        assert not targets and not written
     (lab.out/f'{case}.bin').write_bytes(report)
     print(f'{case}: stage={w[3]} result={w[4]} commands={commands}')
 
 
 if __name__=='__main__':
     body,syms=build()
-    for case in ('deny1','deny2','deny3','deny4','no_proof','preflight','open','trace_full','normal','late_crc','late_timeout',
+    for case in ('deny1','deny2','deny3','deny4','no_proof','preflight','open','trace_full','normal','read_buffer_disabled',
+                 'late_crc','late_timeout',
                  'rw_ok','rw_write_crc','rw_read_crc','rw_locked','rw_mismatch','rw_overlap','rw_range',
                   'rw_capacity','rw_csd_version','rw_csd_crc','rw_lba_zero','rw_ref_zero',
                   'rw_auto_ok','rw_auto_overlap','rw_auto_dirty','rw_auto_readback'):

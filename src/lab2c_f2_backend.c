@@ -32,8 +32,11 @@ static uint32_t sample(uint32_t *window, uint32_t *raw)
     return 0;
 }
 
-/* Wait with the scheduler running. Only the second sample and successful
- * one-way handoff run masked. Every rejected attempt restores saved CPSR. */
+static uint32_t irq_state[2] __attribute__((section(".yldata.lab2c"))) = {0};
+#define IRQ_STATE ((volatile uint32_t *)((uintptr_t)&irq_state + 0x40000000u))
+
+/* Wait with the scheduler running. For a successful recheck, preserve the
+ * entry CPSR so a later failure can return only before SD state is changed. */
 static uint32_t freeze(void)
 {
     uint32_t saved, masked, rc=LC_NOT_PROVEN, raw=0;
@@ -46,7 +49,11 @@ static uint32_t freeze(void)
             __asm__ volatile("mrs %0,cpsr\n\torr %1,%0,#0xc0\n\tmsr cpsr_c,%1"
                              : "=&r"(saved), "=&r"(masked) :: "memory", "cc");
             rc=sample(&after,&raw);
-            if (!rc && before==after) return 0;
+            if (!rc && before==after) {
+                IRQ_STATE[0]=saved;
+                IRQ_STATE[1]=1;
+                return 0;
+            }
             __asm__ volatile("msr cpsr_c,%0" :: "r"(saved) : "memory", "cc");
             if (!rc) rc=M1_SD_CLOCK;
         }
@@ -59,7 +66,25 @@ static uint32_t freeze(void)
 static uint32_t idle(void) { uint32_t sys,raw; return sample(&sys,&raw); }
 static uint32_t settle(void) { return lc_f2_wait_us(10000); }
 static const struct lc_platform platform={freeze,idle,idle,settle};
-static struct lc_handoff handoff __attribute__((section(".yldata.lab2c")))={&platform,0,0};
+static struct lc_handoff handoff __attribute__((section(".yldata.lab2c")))={.platform=&platform};
+int lc_f2_return_to_oem(uint32_t stage)
+{
+    const volatile struct lc_handoff *h =
+        (const volatile struct lc_handoff *)((uintptr_t)&handoff+0x40000000u);
+    uint32_t current;
+    __asm__ volatile("mrs %0,cpsr" : "=r"(current));
+    if (stage < LC_FENCE || stage > LC_CONFIGURE || h->hardware_touched)
+        return 0;
+    if (IRQ_STATE[1]==0)
+        return stage==LC_FENCE && (current&0xffu)==0x13u;
+    uint32_t saved=IRQ_STATE[0];
+    if (h->completed!=UINT32_MAX || IRQ_STATE[1]!=1 ||
+        (saved&0xffu)!=0x13u || (current&0xffu)!=0xd3u)
+        return 0;
+    IRQ_STATE[1]=0;
+    __asm__ volatile("msr cpsr_c,%0" :: "r"(saved) : "memory", "cc");
+    return 1;
+}
 static uint32_t step(void *ctx,uint32_t stage,struct lc_observation *obs)
 {
     return lc_handoff_step((void *)((uintptr_t)ctx+0x40000000u),stage,obs);

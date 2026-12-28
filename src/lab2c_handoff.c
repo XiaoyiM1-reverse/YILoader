@@ -19,12 +19,14 @@ static uint32_t system_state(void)
 
 /* 3.2-f2 SD window enable (0x2348e4–0x234910). Caller already owns
    the system gate; closed is not evidence of ownership or idle DMA. */
-static uint32_t open_window(void)
+static uint32_t open_window(struct lc_handoff *h)
 {
     volatile void *reg = (volatile void *)M1_SD_SYS_REG;
     uint32_t sys = system_state();
     if (sys == UINT32_MAX || (sys & SYS_WINDOW) == SYS_WINDOW) return sys;
     if (sys & SYS_WINDOW) return UINT32_MAX;
+    h->hardware_touched = 1;
+    __asm__ volatile("" ::: "memory");
     m1_mmio_write32(reg, 0, sys | 2u);
     if (system_state() != (sys | 2u)) return UINT32_MAX;
     m1_mmio_write32(reg, 0, sys | SYS_WINDOW);
@@ -45,7 +47,7 @@ static uint32_t timeout_code(uint32_t caps, uint32_t source_hz)
 
 static uint32_t configure(struct lc_handoff *h, struct lc_observation *o)
 {
-    const uint32_t sys = open_window();
+    const uint32_t sys = open_window(h);
     o->status = sys;
     if (sys == UINT32_MAX || (sys & SYS_WINDOW) != SYS_WINDOW) return M1_SD_CLOCK;
     /* Keep the existing board pin routing and source; compute the host divisor. */
@@ -65,6 +67,8 @@ static uint32_t configure(struct lc_handoff *h, struct lc_observation *o)
     if (system_state() != sys) return M1_SD_CLOCK;
     if (status) return M1_SD_PENDING;
 
+    h->hardware_touched = 1;
+    __asm__ volatile("" ::: "memory");
     PUT(SDH_SIGNAL, 0);
     PUT(SDH_CLOCK, SDH_RESET_ALL);
     while ((o->status = GET(SDH_CLOCK)) & SDH_RESET) {
