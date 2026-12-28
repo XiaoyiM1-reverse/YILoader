@@ -1,67 +1,28 @@
-# YILoader
+# YILoader · 开发期加载器
 
-小蚁 M1 的开发期加载器及实验验证工程。与 [BetterM1-Firmware](https://github.com/XiaoyiM1-reverse/BetterM1-Firmware) 独立构建，通过 FetchContent 固定 SDK 提交，链接 `BetterM1::BSP`。
+YILoader 为小蚁 M1 提供目标内存容量检查与 ELF32 隔离装载策略。通用解析器和日志服务来自 [BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK)，固件由 [BetterM1-Firmware](https://github.com/XiaoyiM1-reverse/BetterM1-Firmware) 独立链接。宿主工具与模型见 [BetterM1-Labs](https://github.com/XiaoyiM1-reverse/BetterM1-Labs)。
 
-2026-12-29：Lab2-C RW5 在原厂已初始化的卡上完成单扇区 PIO 读取、预留区写入、读回和恢复。下一步是通用块设备；独立冷启动尚待验证。见 [MAIN.ELF 双路径部署与启动契约](docs/MAIN-ELF.md)。
+## 本地验证
 
-```sh
-git clone https://github.com/XiaoyiM1-reverse/YILoader.git
-cd YILoader
+从本仓根目录运行；先在并列 Firmware 运行 `cmake --preset arm-local` 和 `cmake --build --preset arm-local`。下列为 PowerShell：
+
+```powershell
+cmake --preset arm-local
+cmake --build --preset arm-local
+cmake -S . -B out/host -DYILOADER_MONITOR=ON "-DFETCHCONTENT_SOURCE_DIR_BETTERM1_SDK=$((Resolve-Path ../BetterM1-SDK).Path)" "-DYI_ELF_TEST_MAIN=$((Resolve-Path ../BetterM1-Firmware/build/arm-local/MAIN.ELF).Path)"
+cmake --build out/host --config Debug
+ctest --test-dir out/host -C Debug --output-on-failure
 ```
 
-首次 arm-release 配置需要 Git 和网络。联合开发将 SDK 并列放置，使用 arm-local，或在独立构建目录显式传 `-DFETCHCONTENT_SOURCE_DIR_BETTERM1_SDK=绝对路径`。旧克隆请先保存子模块内改动；新构建不读取旧子模块。
+`arm-release` 仅构建容量核心，无网络依赖。`arm-local` 额外构建 `yl_monitor` 静态库，要求同级 SDK 导出 `BetterM1::ELF` 与 `BetterM1::Log`。`YI_ELF_TEST_MAIN` 仅用于匹配固定校验基准的固件。普通测试可省略该参数；更新固件时应独立审核校验基准。
 
-| 目录 | 负责什么 |
-| --- | --- |
-| [BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK) | 公共 CPU/MMIO、板级接口、SD 驱动和原生测试 |
-| `src/`、`include/`、`linker/` | YILoader 入口、宿主适配、实验代码及链接布局 |
-| `tools/` | 报告解析、合成测试和 Lab2-C ARM 寄存器模型 |
+## 装载限制
 
-## 先跑电脑端测试
+| 参数 | 允许范围 | 说明 |
+|---|---|---|
+| 输入文件 | 1 B 至 64 KiB | 文件总长度，含非装载节 |
+| 隔离槽 | 4 B 至 20 KiB | 4 字节对齐，须容纳所有段及地址间隙 |
+| 驻留空间 | 至少 32 B | 4 字节对齐，含头、栈、填充和保护区 |
+| 驻留空间与隔离槽总和 | ≤ 77,488 B | 软件策略上限，不代表硬件可用容量 |
 
-在仓库根目录，用 Python 3.10+ 运行：
-
-```sh
-python -B tools/test_host.py
-```
-
-无需相机、SDK、原厂镜像或第三方 Python 包。测试使用合成输入，覆盖报告解码、参考扇区处理和卡布局校验，不访问物理卡。
-
-## 可选：SDK 原生测试
-
-在独立 SDK 仓库内运行，需要 CMake 3.21+、Ninja 和原生 C11 工具链：
-
-```sh
-cmake --preset host-debug
-cmake --build --preset host-debug
-ctest --preset host-debug
-```
-
-## 可选：ARM 交叉构建和模拟
-
-安装 Arm GNU Toolchain、CMake 3.21+ 和 Ninja，确保工具链在 PATH。工作目录为本仓库根目录。显式选择一个实验；Lab1 和 B619 建议用不同的构建目录。
-
-```sh
-cmake -S . -B out/arm-lab1 -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake" "-DYILOADER_EXPERIMENT=lab1"
-cmake --build out/arm-lab1
-cmake --preset arm-release
-cmake --build --preset arm-release
-```
-
-构建使用锁定的 SDK。CMake 产出 ELF 和裸负载并校验布局，不生成实机部署包。原 Python 构建器保留用于产物对照，历史实验入口见[实验索引](docs/EXPERIMENTS.md)。
-
-Lab2-C 的 Python 工具默认读取 arm-release 配置生成的 `out/arm-release/sdk-source.txt`。本地联调时指定 `YILOADER_SDK_HINT=out/arm-local/sdk-source.txt`（从仓库根运行），或用优先级更高的 `YILOADER_SDK` 直接指定 SDK 目录。推荐在 Python 虚拟环境中执行：
-
-```sh
-python -m pip install -r requirements-model.txt
-python -B tools/check_lab2c_flow.py
-```
-
-这个模型覆盖读写、错误注入及报告核验，不模拟整台相机，也不验证真机交接或复位。仓库不附原厂固件、实机报告或卡包。
-
-## 给测试者的边界
-
-- **默认只测电脑端。** 早期 Lab2-C 读写版曾黑屏重启；RW5 的单次共存成功不代表其他卡或版本已验证。历史部署步骤不作为其他测试者的上机入口。请勿把模拟或交叉构建产物装进相机。
-- 报告结果时附仓库提交号、工具链版本、命令及完整错误信息；说明是主机、ARM 模型还是实机结果。用合成样本复现，勿附整卡镜像或校准信息。
-
-[贡献指南](CONTRIBUTING.md) · [实验索引](docs/EXPERIMENTS.md) · [BetterM1-SDK 路线图](https://github.com/XiaoyiM1-reverse/BetterM1-SDK/blob/main/docs/SDK_ROADMAP.md)
+`yl_fits` 只检查容量。`yl_stage` 将已校验的段复制到独立缓冲区，入口为逻辑地址，不执行跳转。调用方负责缓冲区生命周期、日志初始化与串行排出。装载失败时丢弃整个槽。详见[装载与启动契约](docs/MAIN-ELF.md)。

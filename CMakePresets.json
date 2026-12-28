@@ -4,22 +4,23 @@
   "configurePresets": [
     {
       "name": "arm-release",
-      "displayName": "ARM experiment, pinned SDK",
+      "displayName": "ARM capacity core, pinned SDK",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/arm-release",
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
         "CMAKE_BUILD_TYPE": "Release",
-        "YILOADER_EXPERIMENT": "b619"
+        "YILOADER_MONITOR": "OFF"
       }
     },
     {
       "name": "arm-local",
-      "displayName": "ARM experiment, sibling SDK",
+      "displayName": "ARM monitor staging, sibling SDK",
       "inherits": "arm-release",
       "binaryDir": "${sourceDir}/out/arm-local",
       "cacheVariables": {
-        "FETCHCONTENT_SOURCE_DIR_BETTERM1_SDK": "${sourceDir}/../BetterM1-SDK"
+        "FETCHCONTENT_SOURCE_DIR_BETTERM1_SDK": "${sourceDir}/../BetterM1-SDK",
+        "YILOADER_MONITOR": "ON"
       }
     }
   ],

@@ -1,63 +1,43 @@
 cmake_minimum_required(VERSION 3.21)
-project(YILoader LANGUAGES C ASM)
+project(YILoader LANGUAGES C)
 
-set(CMAKE_EXECUTABLE_SUFFIX ".elf")
-set(YILOADER_EXPERIMENT "" CACHE STRING "Build one ARM experiment: lab1 or b619")
-set_property(CACHE YILOADER_EXPERIMENT PROPERTY STRINGS "" lab1 b619)
+option(YILOADER_MONITOR "Build the SDK-backed monitor staging library" OFF)
+include(CTest)
 
-if(NOT CMAKE_C_COMPILER MATCHES "arm-none-eabi")
-  message(FATAL_ERROR "Use the ARM toolchain file: cmake -S . -B out/arm -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake -DYILOADER_EXPERIMENT=lab1")
+add_library(yl_capacity STATIC src/capacity.c)
+target_compile_features(yl_capacity PUBLIC c_std_11)
+target_include_directories(yl_capacity PUBLIC include)
+if(CMAKE_CROSSCOMPILING)
+  target_compile_options(yl_capacity PUBLIC -mcpu=arm926ej-s -marm -mfloat-abi=soft -mno-unaligned-access -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -fno-common $<$<CONFIG:Release>:-Os>)
 endif()
-
-if(YILOADER_EXPERIMENT STREQUAL "")
-  return()
-endif()
-find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
-include(cmake/BetterM1SDK.cmake)
-
-set(YL_FLAGS -mcpu=arm926ej-s -marm -mfloat-abi=soft -mno-unaligned-access
-    -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector
-    -fno-pic -fno-pie -fno-common)
-
-function(yl_experiment experiment)
-  set(name yl_${experiment})
-  add_executable(${name} ${ARGN})
-  set(out_dir ${CMAKE_BINARY_DIR}/experiments/${experiment})
-  target_compile_options(${name} PRIVATE ${YL_FLAGS} -Os)
-  target_link_options(${name} PRIVATE -nostdlib -Wl,--build-id=none
-      -Wl,--no-warn-rwx-segments -T${CMAKE_SOURCE_DIR}/linker/boot02_r0.ld)
-  set_target_properties(${name} PROPERTIES
-      RUNTIME_OUTPUT_DIRECTORY ${out_dir}
-      LINK_DEPENDS ${CMAKE_SOURCE_DIR}/linker/boot02_r0.ld)
-  add_custom_command(TARGET ${name} POST_BUILD
-      COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${name}> ${out_dir}/${name}.body.bin
-      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_experiment_elf.py
-              --experiment ${experiment} --elf $<TARGET_FILE:${name}>
-              --body ${out_dir}/${name}.body.bin
-      BYPRODUCTS ${out_dir}/${name}.body.bin
-      VERBATIM)
-endfunction()
-
-if(YILOADER_EXPERIMENT STREQUAL "lab1")
-  set(expected ${CMAKE_BINARY_DIR}/experiments/lab1/expected.inc)
-  set(main_elf ${CMAKE_BINARY_DIR}/experiments/lab1/main.elf)
-  set(main_bin ${CMAKE_BINARY_DIR}/experiments/lab1/main.bin)
-  add_custom_command(OUTPUT ${expected}
-      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/experiments/lab1
-      COMMAND ${CMAKE_C_COMPILER} -mcpu=arm926ej-s -marm -mfloat-abi=soft -Os
-              -Wall -Wextra -Werror -ffreestanding -fno-builtin -nostdlib
-              -Wl,-Ttext=0,-e,lab_main ${CMAKE_SOURCE_DIR}/src/lab_main.c -o ${main_elf}
-      COMMAND ${CMAKE_OBJCOPY} -O binary ${main_elf} ${main_bin}
-      COMMAND "${Python3_EXECUTABLE}" ${CMAKE_SOURCE_DIR}/tools/make_lab1_vector.py ${main_bin} ${expected}
-      DEPENDS tools/make_lab1_vector.py src/lab_main.c
-      BYPRODUCTS ${main_elf} ${main_bin}
-      VERBATIM)
-  set_source_files_properties(${expected} PROPERTIES GENERATED TRUE)
-  yl_experiment(lab1 src/boot02_entry.S src/lab_loader.c ${expected})
-  target_include_directories(yl_lab1 PRIVATE ${CMAKE_BINARY_DIR}/experiments/lab1)
-elseif(YILOADER_EXPERIMENT STREQUAL "b619")
-  yl_experiment(b619 src/boot02_entry.S src/b619_entry.S src/lab2_b619.c)
-  target_link_libraries(yl_b619 PRIVATE BetterM1::BSP)
+if(MSVC)
+  target_compile_options(yl_capacity PRIVATE /W4 /WX)
 else()
-  message(FATAL_ERROR "Unknown YILOADER_EXPERIMENT: ${YILOADER_EXPERIMENT}")
+  target_compile_options(yl_capacity PRIVATE -Wall -Wextra -Werror)
+endif()
+
+if(YILOADER_MONITOR)
+  set(BETTERM1_ELF ON CACHE BOOL "SDK ELF component required by monitor")
+  set(BETTERM1_LOG ON CACHE BOOL "SDK log component required by monitor")
+  include(cmake/BetterM1SDK.cmake)
+  if(NOT TARGET BetterM1::ELF OR NOT TARGET BetterM1::Log)
+    message(FATAL_ERROR "Monitor needs an SDK revision with ELF and Log (use arm-local until published)")
+  endif()
+  add_library(yl_monitor STATIC src/monitor.c)
+  target_compile_options(yl_monitor PRIVATE $<$<C_COMPILER_ID:GNU>:-Wall;-Wextra;-Werror>)
+  target_link_libraries(yl_monitor PUBLIC yl_capacity BetterM1::ELF PRIVATE BetterM1::Log)
+endif()
+
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(test_capacity tests/test_capacity.c)
+  target_link_libraries(test_capacity PRIVATE yl_capacity)
+  add_test(NAME capacity COMMAND test_capacity)
+  if(YILOADER_MONITOR)
+    add_executable(test_monitor tests/test_monitor.c)
+    target_link_libraries(test_monitor PRIVATE yl_monitor BetterM1::Log)
+    add_test(NAME monitor_staging COMMAND test_monitor)
+    if(YI_ELF_TEST_MAIN)
+      add_test(NAME monitor_d2 COMMAND test_monitor "${YI_ELF_TEST_MAIN}")
+    endif()
+  endif()
 endif()

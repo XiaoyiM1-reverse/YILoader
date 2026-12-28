@@ -1,34 +1,22 @@
-name: Build and test
+name: Loader checks
 on: [push, pull_request]
 permissions:
   contents: read
-
 jobs:
-  host:
-    runs-on: ${{ matrix.os }}
+  capacity:
     strategy:
       matrix:
         os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -B tools/test_host.py
-
-  arm-model:
+      - run: cmake -S . -B out/host
+      - run: cmake --build out/host --config Debug
+      - run: ctest --test-dir out/host -C Debug --output-on-failure
+  arm:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi ninja-build
-      - run: python -m pip install -r requirements-model.txt
-      - run: cmake --preset arm-release -B out/arm-lab1 -DYILOADER_EXPERIMENT=lab1
-      - run: cmake --build out/arm-lab1
+      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi ninja-build
       - run: cmake --preset arm-release
       - run: cmake --build --preset arm-release
-      - run: |
-          export YILOADER_SDK="$(cat out/arm-release/sdk-source.txt)"
-          python -B tools/check_lab2c_flow.py
