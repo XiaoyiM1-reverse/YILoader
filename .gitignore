@@ -1,0 +1,13 @@
+/out/
+/evidence/
+/.venv/
+__pycache__/
+*.py[cod]
+*.bin
+*.BIN
+*.img
+*.elf
+*.o
+*.map
+*.lst
+*.zip

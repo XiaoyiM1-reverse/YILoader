@@ -1,0 +1,22 @@
+Lab2-C G-RAW DIAG · 3.2-f2
+
+仅用于上一轮 G-RAW-022771c0992a 测试卡。沿用已有参考标记和全零的
+10 个报告扇区，不改分区、不跑 prepare。只替换卡根目录的 M1PLUS.BIN。
+首次开机前确认根目录没有此前诊断版留下的 LC2ARM.BIN 或 LC2DIAG.BIN。
+
+取景稳定后半按一次。接管前，本版用原厂文件服务在根目录保存 LC2ARM.BIN；
+接管后只用新 SDK 访问 SD，细阶段记录写入独立 RAM 地址。自动重启后，
+如果相机正常启动、没断过电，可再半按一次取回 LC2DIAG.BIN；若 RAM 记录
+有效，这次只导出，不执行新的写卡测试。RAM 是否跨重启保留尚未验证。
+如果 RAM 记录消失但 LC2ARM.BIN 仍可打开，镜像也不会重跑。若两份记录
+都未留下，半按可能重启流程；若要避免这一情况，跳过重启后取回，直接读卡。
+
+在电脑上从解压目录执行（按实际盘符）：
+  python -B decode_lc2diag.py G:\LC2ARM.BIN
+  python -B decode_lc2diag.py G:\LC2DIAG.BIN
+  python -B midpoint_card.py verify '\\.\PhysicalDrive1' --size-bytes 7822376960
+
+LC2ARM.BIN 只标记流程到达接管前，不代表控制器已经交接。LC2DIAG.BIN
+最多有两个有效记录，按 SEQ 排序；ENTER 表示动作开始、尚无返回结果。
+写入索引是报告区内相对扇区号，头扇区索引 0 最后写。仍以卡面报告核验
+作为持久写入证据；TONE_RETURNED 不证明扬声器实际发声。
