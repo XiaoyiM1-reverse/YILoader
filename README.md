@@ -1,6 +1,8 @@
 # YILoader
 
-小蚁 M1 的开发期加载器及实验验证工程，面向 [XiaoyiM1-reverse](https://github.com/XiaoyiM1-reverse) 社区协作。[BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK) 独立维护，YILoader 通过 Git 子模块锁定经过验证的版本。首次自主实机单扇区读取仍未验收。
+小蚁 M1 的开发期加载器及实验验证工程，面向 [XiaoyiM1-reverse](https://github.com/XiaoyiM1-reverse) 社区协作。[BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK) 独立维护，YILoader 通过 Git 子模块锁定经过验证的版本。
+
+2026-12-29：Lab2-C RW5 在原厂已初始化的卡上完成单扇区 PIO 读取、预留区写入、读回和恢复。下一步是通用块设备；独立冷启动尚待验证。见 [MAIN.ELF 双路径部署与启动契约](docs/MAIN-ELF.md)。
 
 ```sh
 git clone --recurse-submodules https://github.com/XiaoyiM1-reverse/YILoader.git
@@ -59,7 +61,7 @@ python -B tools/check_lab2c_flow.py
 
 ## 给测试者的边界
 
-- **默认只测电脑端。** Lab2-C 读写版已报告黑屏重启；现有卡包和历史部署步骤不作为其他测试者的上机入口。请勿把模拟或交叉构建产物装进相机。
+- **默认只测电脑端。** 早期 Lab2-C 读写版曾黑屏重启；RW5 的单次共存成功不代表其他卡或版本已验证。历史部署步骤不作为其他测试者的上机入口。请勿把模拟或交叉构建产物装进相机。
 - 报告结果时附仓库提交号、工具链版本、命令及完整错误信息；说明是主机、ARM 模型还是实机结果。用合成样本复现，勿附整卡镜像或校准信息。
 
 [贡献指南](CONTRIBUTING.md) · [实验索引](docs/EXPERIMENTS.md) · [BetterM1-SDK 路线图](https://github.com/XiaoyiM1-reverse/BetterM1-SDK/blob/main/docs/SDK_ROADMAP.md)
