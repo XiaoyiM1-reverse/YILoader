@@ -1,19 +1,19 @@
 # YILoader
 
-小蚁 M1 的开发期加载器及实验验证工程，面向 [XiaoyiM1-reverse](https://github.com/XiaoyiM1-reverse) 社区协作。[BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK) 独立维护，YILoader 通过 Git 子模块锁定经过验证的版本。
+小蚁 M1 的开发期加载器及实验验证工程。与 [BetterM1-Firmware](https://github.com/XiaoyiM1-reverse/BetterM1-Firmware) 独立构建，通过 FetchContent 固定 SDK 提交，链接 `BetterM1::BSP`。
 
 2026-12-29：Lab2-C RW5 在原厂已初始化的卡上完成单扇区 PIO 读取、预留区写入、读回和恢复。下一步是通用块设备；独立冷启动尚待验证。见 [MAIN.ELF 双路径部署与启动契约](docs/MAIN-ELF.md)。
 
 ```sh
-git clone --recurse-submodules https://github.com/XiaoyiM1-reverse/YILoader.git
+git clone https://github.com/XiaoyiM1-reverse/YILoader.git
 cd YILoader
 ```
 
-已有普通克隆时，执行 `git submodule update --init --recursive`。GitHub 的 Download ZIP 不包含 SDK 子模块内容；完整构建请使用 Git 克隆。无需原厂镜像或私人模拟环境。
+首次 arm-release 配置需要 Git 和网络。联合开发将 SDK 并列放置，使用 arm-local，或在独立构建目录显式传 `-DFETCHCONTENT_SOURCE_DIR_BETTERM1_SDK=绝对路径`。旧克隆请先保存子模块内改动；新构建不读取旧子模块。
 
 | 目录 | 负责什么 |
 | --- | --- |
-| [`BetterM1-SDK/`](BetterM1-SDK/README.md) | 公共 CPU/MMIO、板级接口、SD 驱动和原生测试 |
+| [BetterM1-SDK](https://github.com/XiaoyiM1-reverse/BetterM1-SDK) | 公共 CPU/MMIO、板级接口、SD 驱动和原生测试 |
 | `src/`、`include/`、`linker/` | YILoader 入口、宿主适配、实验代码及链接布局 |
 | `tools/` | 报告解析、合成测试和 Lab2-C ARM 寄存器模型 |
 
@@ -29,12 +29,12 @@ python -B tools/test_host.py
 
 ## 可选：SDK 原生测试
 
-需要 CMake 3.21+ 和原生 C11 工具链：
+在独立 SDK 仓库内运行，需要 CMake 3.21+、Ninja 和原生 C11 工具链：
 
 ```sh
-cmake -S BetterM1-SDK -B out/sdk-host -DCMAKE_BUILD_TYPE=Debug
-cmake --build out/sdk-host --config Debug
-ctest --test-dir out/sdk-host -C Debug --output-on-failure
+cmake --preset host-debug
+cmake --build --preset host-debug
+ctest --preset host-debug
 ```
 
 ## 可选：ARM 交叉构建和模拟
@@ -44,13 +44,13 @@ ctest --test-dir out/sdk-host -C Debug --output-on-failure
 ```sh
 cmake -S . -B out/arm-lab1 -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake" "-DYILOADER_EXPERIMENT=lab1"
 cmake --build out/arm-lab1
-cmake -S . -B out/arm-b619 -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake" "-DYILOADER_EXPERIMENT=b619"
-cmake --build out/arm-b619
+cmake --preset arm-release
+cmake --build --preset arm-release
 ```
 
 构建使用锁定的 SDK。CMake 产出 ELF 和裸负载并校验布局，不生成实机部署包。原 Python 构建器保留用于产物对照，历史实验入口见[实验索引](docs/EXPERIMENTS.md)。
 
-Lab2-C 使用公开的 Unicorn 依赖运行仓内的合成寄存器模型。推荐在 Python 虚拟环境中执行：
+Lab2-C 的 Python 工具默认读取 arm-release 配置生成的 `out/arm-release/sdk-source.txt`。本地联调时指定 `YILOADER_SDK_HINT=out/arm-local/sdk-source.txt`（从仓库根运行），或用优先级更高的 `YILOADER_SDK` 直接指定 SDK 目录。推荐在 Python 虚拟环境中执行：
 
 ```sh
 python -m pip install -r requirements-model.txt

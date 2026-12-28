@@ -1,0 +1,30 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "arm-release",
+      "displayName": "ARM experiment, pinned SDK",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/arm-release",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "CMAKE_BUILD_TYPE": "Release",
+        "YILOADER_EXPERIMENT": "b619"
+      }
+    },
+    {
+      "name": "arm-local",
+      "displayName": "ARM experiment, sibling SDK",
+      "inherits": "arm-release",
+      "binaryDir": "${sourceDir}/out/arm-local",
+      "cacheVariables": {
+        "FETCHCONTENT_SOURCE_DIR_BETTERM1_SDK": "${sourceDir}/../BetterM1-SDK"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "arm-release", "configurePreset": "arm-release" },
+    { "name": "arm-local", "configurePreset": "arm-local" }
+  ]
+}

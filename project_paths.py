@@ -11,4 +11,14 @@ def local_path(variable, default):
     return Path(value).expanduser().resolve() if value else default
 
 
-SDK_ROOT = local_path('YILOADER_SDK', ROOT / 'BetterM1-SDK')
+def sdk_path():
+    if os.environ.get('YILOADER_SDK'):
+        return local_path('YILOADER_SDK', None)
+    hint = local_path('YILOADER_SDK_HINT', ROOT / 'out/arm-release/sdk-source.txt')
+    if hint.is_file():
+        return Path(hint.read_text(encoding='utf-8').strip()).resolve()
+    # No implicit checkout selection: release and joint builds must be explicit.
+    return ROOT / 'out/arm-release/_deps/betterm1_sdk-src'
+
+
+SDK_ROOT = sdk_path()

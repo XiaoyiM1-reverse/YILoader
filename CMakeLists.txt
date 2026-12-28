@@ -13,6 +13,7 @@ if(YILOADER_EXPERIMENT STREQUAL "")
   return()
 endif()
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+include(cmake/BetterM1SDK.cmake)
 
 set(YL_FLAGS -mcpu=arm926ej-s -marm -mfloat-abi=soft -mno-unaligned-access
     -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector
@@ -55,13 +56,8 @@ if(YILOADER_EXPERIMENT STREQUAL "lab1")
   yl_experiment(lab1 src/boot02_entry.S src/lab_loader.c ${expected})
   target_include_directories(yl_lab1 PRIVATE ${CMAKE_BINARY_DIR}/experiments/lab1)
 elseif(YILOADER_EXPERIMENT STREQUAL "b619")
-  if(NOT EXISTS ${CMAKE_SOURCE_DIR}/BetterM1-SDK/bsp/timer/m1_timer.c)
-    message(FATAL_ERROR "Initialize the SDK: git submodule update --init --recursive")
-  endif()
-  yl_experiment(b619 src/boot02_entry.S src/b619_entry.S src/lab2_b619.c
-                BetterM1-SDK/bsp/timer/m1_timer.c)
-  target_include_directories(yl_b619 PRIVATE
-      BetterM1-SDK/bsp/include BetterM1-SDK/bsp/sd/include BetterM1-SDK/core/include)
+  yl_experiment(b619 src/boot02_entry.S src/b619_entry.S src/lab2_b619.c)
+  target_link_libraries(yl_b619 PRIVATE BetterM1::BSP)
 else()
   message(FATAL_ERROR "Unknown YILOADER_EXPERIMENT: ${YILOADER_EXPERIMENT}")
 endif()
