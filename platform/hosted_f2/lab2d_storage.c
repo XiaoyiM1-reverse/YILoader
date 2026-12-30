@@ -10,7 +10,9 @@
 #if defined(D_WRITE) || !BETTERM1_FATFS_READONLY
 #error Hosted f2 requires read-only storage
 #endif
+#ifndef YL_SD_SNAPSHOT
 _Static_assert(LC_RUN_TAG == 0x50314101u, "P1-A tag");
+#endif
 #define R(a) (*(volatile uint32_t *)(uintptr_t)(a))
 #define B(a) (*(volatile uint8_t *)(uintptr_t)(a))
 #define H(o) R(M1_SD_BASE+(o))
@@ -209,6 +211,18 @@ int d_host_read(uint32_t lba,uint32_t count,uint8_t *dst)
     }
     return 0;
 }
+#ifdef YL_SD_SNAPSHOT
+extern int run_fixed(void);
+extern void snapshot_read(uint32_t *);
+static void task(void)
+{
+    uint32_t *r=A->report;
+    r[5]=CAP; r[6]=ID;
+    snapshot_read(r);
+    if (!r[3]) (void)run_fixed();
+    (void)CALL0(0x32a0u);
+}
+#else
 #define REPORT "\\LCDFAT.BIN"
 #define MAGIC 0x54414644u
 static void post_report(uint32_t *unused)
@@ -231,6 +245,7 @@ static void task(void)
     if (!r[3]) (void)POST(post_report,&msg,sizeof msg);
     (void)CALL0(0x32a0u);
 }
+#endif
 uint32_t yl_entry(uint32_t cpsr)
 {
     struct arena *a=A;

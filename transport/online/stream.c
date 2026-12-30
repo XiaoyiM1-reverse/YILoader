@@ -18,7 +18,13 @@ size_t yl_stream_byte(uint8_t byte, uint8_t *out) {
     int rc;
 #ifdef YL_DEBUG02
     extern int debug_request(uint8_t, const uint8_t *, size_t, uint8_t *, size_t *);
+#ifdef YL_SD_SNAPSHOT
+    if (frame.type >= 0x30 && frame.type <= 0x37)
+#elif defined(YL_RAM4)
+    if (frame.type >= 0x30 && frame.type <= 0x36)
+#else
     if (frame.type >= 0x30 && frame.type <= 0x33)
+#endif
         rc = debug_request(frame.type, frame.payload, frame.len, response+1, &n);
     else
 #endif

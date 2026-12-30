@@ -1,0 +1,10 @@
+{
+  "yilink_version": "0.1.0",
+  "loader_version": "0.1.0-rc.1",
+  "source_commit": "9962de3c13d3a6034713c0c969aaad515775488a",
+  "protocol": 1,
+  "sha256": "29ba67e16017d42bee855695ae27b6341f47589190f5d442160ed317e77bb275",
+  "size": 106528,
+  "firmware": "3.2-f2",
+  "asset": "M1PLUS.BIN"
+}
