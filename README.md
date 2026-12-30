@@ -4,6 +4,8 @@ YILoader 为小蚁 M1 提供目标内存容量检查与 ELF32 隔离装载策略
 
 ## 本地验证
 
+[Monitor 遥测接口](monitor/README.md)与 [YILink 主机工具](tools/yilink/README.md)用于托管 CDC 值守。固定 ELF 的暂存与调用仍分别在离线环境验证。实机操作及结果见 [Labs](https://github.com/XiaoyiM1-reverse/BetterM1-Labs/tree/main/modules/monitor)。
+
 从本仓根目录运行；先在并列 Firmware 运行 `cmake --preset arm-local` 和 `cmake --build --preset arm-local`。下列为 PowerShell：
 
 ```powershell
