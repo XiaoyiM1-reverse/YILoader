@@ -14,6 +14,13 @@
       }
     },
     {
+      "name": "arm-sd",
+      "displayName": "3.2-f2 SD development loader",
+      "inherits": "arm-release",
+      "binaryDir": "${sourceDir}/out/arm-sd",
+      "cacheVariables": { "YILOADER_SD": "ON", "BUILD_TESTING": "OFF" }
+    },
+    {
       "name": "arm-local",
       "displayName": "ARM monitor staging, sibling SDK",
       "inherits": "arm-release",
@@ -25,6 +32,7 @@
     }
   ],
   "buildPresets": [
+    { "name": "arm-sd", "configurePreset": "arm-sd", "targets": ["yl_sd"] },
     { "name": "arm-release", "configurePreset": "arm-release" },
     { "name": "arm-local", "configurePreset": "arm-local" }
   ]
