@@ -28,6 +28,16 @@ def fixture(host=False):
 
 
 class Checks(unittest.TestCase):
+    def test_expansion_budget(self):
+        from mem_budget import projection, budget
+        self.assertEqual(projection(64, 0)['margin'], 45024)
+        self.assertEqual(projection(256, 0)['margin'], -151584)
+        self.assertEqual(projection(64, 1)['extra_before_slot'], 32)
+        self.assertTrue(projection(64, 45024)['fits_linker'])
+        self.assertFalse(projection(64, 45025)['fits_linker'])
+        self.assertFalse(projection(108, 0)['fits_linker'])
+        self.assertFalse(budget(fixture(True), fixture())['baseline'][0]['hardware_verified'])
+
     def test_loader(self):
         report = m.check_loader(fixture(True))
         self.assertEqual(report['package'], 106528)
